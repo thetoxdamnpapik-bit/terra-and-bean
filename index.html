@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF8F5">
+  <meta name="description" content="Terra & Bean — меню кофейни: завтраки, основные блюда, выпечка, кофе и авторские напитки.">
+  <title>Terra & Bean — меню</title>
+
+  <!-- Шрифты: Cormorant Garamond (заголовки) + Inter (текст) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF8F5',  // фон
+            ink:   '#1C1917',  // основной текст
+            clay:  '#8C5A3C',  // акцент (терракота)
+            line:  '#E7E5E4',  // разделители
+            muted: '#78716C'   // второстепенный текст
+          },
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans:  ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Иконки Lucide -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <style>
+    html { -webkit-tap-highlight-color: transparent; }
+    body { font-feature-settings: "ss01", "cv11"; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; }
+
+    /* Плавное появление карточек */
+    @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    .rise { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
+
+    /* Фото проявляются после загрузки */
+    .img-fade { opacity: 0; transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+    .img-fade.loaded { opacity: 1; }
+
+    /* Тень у липкой панели, когда она прилипла */
+    #sticky { transition: box-shadow .3s ease; }
+    #sticky.is-stuck { box-shadow: 0 10px 30px -18px rgba(28,25,23,.35); }
+
+    /* Шторка с блюдом: снизу на телефоне, по центру на компьютере */
+    #sheet-root { visibility: hidden; transition: visibility 0s linear .5s; }
+    #sheet-root.open { visibility: visible; transition: visibility 0s; }
+    #sheet-root .backdrop { opacity: 0; transition: opacity .4s ease; }
+    #sheet-root.open .backdrop { opacity: 1; }
+    .sheet {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      max-height: 92vh; max-height: 92dvh;
+      transform: translateY(100%);
+      transition: transform .55s cubic-bezier(.32,.72,0,1);
+      overscroll-behavior: contain;
+    }
+    #sheet-root.open .sheet { transform: translateY(0); }
+    @media (min-width: 640px) {
+      .sheet {
+        left: 50%; right: auto; top: 50%; bottom: auto;
+        width: min(560px, calc(100vw - 48px)); max-height: 88vh;
+        opacity: 0; transform: translate(-50%, -46%) scale(.97);
+        transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .3s ease;
+      }
+      #sheet-root.open .sheet { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+
+<body class="bg-cream text-ink font-sans antialiased sm:bg-[#EFEBE5]">
+  <div id="app" class="relative mx-auto min-h-screen max-w-2xl bg-cream sm:my-10 sm:min-h-0 sm:rounded-[32px] sm:shadow-[0_30px_80px_-30px_rgba(28,25,23,0.28)] sm:overflow-clip">
+
+    <!-- ============ ШАПКА ============ -->
+    <header class="px-6 pb-8 pt-6 sm:px-10 sm:pt-8">
+      <div class="flex items-center justify-between">
+        <span id="kicker" class="text-[10px] font-medium uppercase tracking-[0.28em] text-muted"></span>
+        <div id="lang" class="flex rounded-full border border-line bg-white/60 p-0.5 text-[11px] font-semibold" role="group" aria-label="Language">
+          <button data-lang="ru" class="rounded-full px-2.5 py-1 transition-colors duration-300">RU</button>
+          <button data-lang="uz" class="rounded-full px-2.5 py-1 transition-colors duration-300">UZ</button>
+          <button data-lang="en" class="rounded-full px-2.5 py-1 transition-colors duration-300">EN</button>
+        </div>
+      </div>
+
+      <div class="mt-10 text-center">
+        <div class="mx-auto grid h-16 w-16 place-items-center rounded-full border border-clay/40 font-serif text-xl italic text-clay">T&amp;B</div>
+        <h1 id="cafe-name" class="mt-5 font-serif text-[52px] font-medium leading-none tracking-[-0.02em] sm:text-6xl"></h1>
+        <p id="slogan" class="mt-3 text-[14px] text-muted"></p>
+      </div>
+
+      <div class="mx-auto mt-8 flex max-w-md flex-wrap items-center justify-center gap-x-5 gap-y-2.5 text-[13px] text-ink/80">
+        <a id="map-link" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 underline-offset-4 hover:underline">
+          <i data-lucide="map-pin" class="h-4 w-4 text-clay"></i><span id="address"></span>
+        </a>
+        <span class="inline-flex items-center gap-1.5">
+          <i data-lucide="clock-3" class="h-4 w-4 text-clay"></i><span id="hours"></span>
+        </span>
+        <a id="insta-link" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 underline-offset-4 hover:underline">
+          <svg class="h-4 w-4 text-clay" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor"/></svg><span>Instagram</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- ============ ЛИПКАЯ ПАНЕЛЬ: ПОИСК + ФИЛЬТРЫ + КАТЕГОРИИ ============ -->
+    <div id="sticky" class="sticky top-0 z-30 border-y border-line bg-cream/85 backdrop-blur-xl">
+      <div class="px-6 pt-3 sm:px-10">
+        <label class="flex h-11 items-center gap-2.5 rounded-2xl border border-line bg-white px-4 transition-colors focus-within:border-clay/50">
+          <i data-lucide="search" class="h-4 w-4 shrink-0 text-muted"></i>
+          <input id="search" type="search" autocomplete="off" class="h-full w-full bg-transparent text-[14px] outline-none placeholder:text-muted/70 [&::-webkit-search-cancel-button]:hidden">
+          <button id="clear" type="button" class="hidden h-6 w-6 shrink-0 place-items-center rounded-full bg-line text-ink/70" aria-label="clear">
+            <i data-lucide="x" class="h-3.5 w-3.5"></i>
+          </button>
+        </label>
+      </div>
+      <div id="filters" class="no-scrollbar flex gap-2 overflow-x-auto px-6 pt-2.5 sm:px-10"></div>
+      <nav id="chips" class="no-scrollbar relative flex gap-1 overflow-x-auto px-5 py-2.5 sm:px-9"></nav>
+    </div>
+
+    <!-- ============ МЕНЮ ============ -->
+    <main id="menu" class="px-6 pb-6 sm:px-10"></main>
+
+    <div id="empty" class="hidden px-6 py-24 text-center">
+      <div class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-line/70">
+        <i data-lucide="search-x" class="h-6 w-6 text-muted"></i>
+      </div>
+      <p class="mt-5 font-serif text-[26px] font-medium" data-i18n="empty"></p>
+      <p class="mt-1 text-sm text-muted" data-i18n="emptyHint"></p>
+      <button id="reset" type="button" class="mt-6 h-10 rounded-full bg-ink px-5 text-[13px] font-medium text-cream transition active:scale-95" data-i18n="reset"></button>
+    </div>
+
+    <!-- ============ ПОДВАЛ ============ -->
+    <footer class="px-6 pb-14 pt-10 text-center">
+      <div class="mx-auto mb-6 h-px w-12 bg-clay/40"></div>
+      <div id="footer-name" class="font-serif text-[26px] font-medium"></div>
+      <p class="mx-auto mt-2 max-w-xs text-[12px] leading-relaxed text-muted" data-i18n="footer"></p>
+    </footer>
+  </div>
+
+  <!-- ============ ШТОРКА С БЛЮДОМ ============ -->
+  <div id="sheet-root" class="fixed inset-0 z-50" aria-hidden="true">
+    <div class="backdrop absolute inset-0 bg-ink/45 backdrop-blur-[2px]"></div>
+    <div id="sheet" role="dialog" aria-modal="true" class="sheet overflow-y-auto rounded-t-[28px] bg-cream shadow-2xl sm:rounded-[28px]"></div>
+  </div>
+
+  <script>
+  /* =====================================================================
+     📋 MENU_DATA — ВСЁ МЕНЮ ЗДЕСЬ. Меняй только этот блок.
+
+     • Тексты пишутся на трёх языках: { ru: '...', uz: '...', en: '...' }
+     • price     — цена в сумах, просто число без пробелов: 45000
+     • weight    — вес или объём, число; unit — 'g' (граммы) или 'ml' (миллилитры)
+     • image     — ссылка на фото (можно вставить любую ссылку на картинку)
+     • badge     — 'hit' (Хит), 'new' (Новинка) или null (без значка)
+     • tags      — 'vegan' (веган), 'spicy' (острое). Можно оба или пусто: []
+     • allergens — из списка: 'gluten', 'milk', 'eggs', 'nuts', 'fish', 'soy', 'sesame'
+     • nutrition — КБЖУ на порцию: kcal (ккал), p (белки), f (жиры), c (углеводы)
+     • category  — id категории из списка categories
+
+     ➕ Новое блюдо: скопируй любой блок { ... } в items, поменяй id и тексты.
+     ===================================================================== */
+  const MENU_DATA = {
+
+    // ☕ Информация о заведении
+    info: {
+      name: 'Terra & Bean',
+      kicker:  { ru: 'Кофейня · Кухня', uz: 'Qahvaxona · Oshxona', en: 'Coffee · Kitchen' },
+      slogan:  { ru: 'Спешелти-кофе и сезонная кухня', uz: 'Speshelti qahva va mavsumiy oshxona', en: 'Specialty coffee & seasonal kitchen' },
+      address: { ru: 'ул. Шота Руставели, 12, Ташкент', uz: 'Shota Rustaveli ko‘chasi, 12, Toshkent', en: '12 Shota Rustaveli St, Tashkent' },
+      hours:   { ru: 'Ежедневно 8:00 — 23:00', uz: 'Har kuni 8:00 — 23:00', en: 'Daily 8:00 — 23:00' },
+      mapUrl: 'https://yandex.uz/maps/?text=Shota%20Rustaveli%2012%20Tashkent', // ссылка на карту
+      instagram: 'https://www.instagram.com/'                                    // ссылка на Instagram
+    },
+
+    // 🗂 Категории (порядок здесь = порядок в меню)
+    categories: [
+      { id: 'breakfast', name: { ru: 'Завтраки', uz: 'Nonushta', en: 'Breakfast' },
+        note: { ru: 'до 12:00', uz: '12:00 gacha', en: 'until 12:00' } },
+      { id: 'mains',     name: { ru: 'Основные блюда', uz: 'Asosiy taomlar', en: 'Mains' } },
+      { id: 'bakery',    name: { ru: 'Выпечка', uz: 'Pishiriqlar', en: 'Bakery' } },
+      { id: 'coffee',    name: { ru: 'Кофе', uz: 'Qahva', en: 'Coffee' } },
+      { id: 'signature', name: { ru: 'Авторские напитки', uz: 'Mualliflik ichimliklari', en: 'Signature drinks' } }
+    ],
+
+    // 🍽 Блюда
+    items: [
+      // ---------- ЗАВТРАКИ ----------
+      {
+        id: 'avocado-toast', category: 'breakfast',
+        name: { ru: 'Авокадо-тост', uz: 'Avokado-tost', en: 'Avocado Toast' },
+        desc: { ru: 'Закваска, крем из авокадо, яйцо пашот, хлопья чили',
+                uz: 'Xamirturushli non, avokado kremi, pashot tuxum, chili',
+                en: 'Sourdough, avocado cream, poached egg, chili flakes' },
+        ingredients: { ru: 'Хлеб на закваске, авокадо, яйцо, лайм, микрозелень, хлопья чили, оливковое масло, морская соль',
+                       uz: 'Xamirturushli non, avokado, tuxum, laym, mikroko‘katlar, chili, zaytun moyi, dengiz tuzi',
+                       en: 'Sourdough bread, avocado, egg, lime, microgreens, chili flakes, olive oil, sea salt' },
+        weight: 320, unit: 'g', price: 58000,
+        image: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=80',
+        badge: 'hit', tags: [], allergens: ['gluten', 'eggs'],
+        nutrition: { kcal: 420, p: 16, f: 24, c: 34 }
+      },
+      {
+        id: 'pancakes', category: 'breakfast',
+        name: { ru: 'Панкейки', uz: 'Pankeyklar', en: 'Pancakes' },
+        desc: { ru: 'Пышные панкейки, кленовый сироп, сливочное масло',
+                uz: 'Yumshoq pankeyklar, zarang siropi, sariyog‘',
+                en: 'Fluffy pancakes, maple syrup, butter' },
+        ingredients: { ru: 'Мука, молоко, яйцо, сахар, разрыхлитель, сливочное масло, кленовый сироп, мята',
+                       uz: 'Un, sut, tuxum, shakar, qabartma, sariyog‘, zarang siropi, yalpiz',
+                       en: 'Flour, milk, egg, sugar, baking powder, butter, maple syrup, mint' },
+        weight: 250, unit: 'g', price: 42000,
+        image: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: [], allergens: ['gluten', 'milk', 'eggs'],
+        nutrition: { kcal: 520, p: 12, f: 18, c: 76 }
+      },
+      {
+        id: 'shakshuka', category: 'breakfast',
+        name: { ru: 'Шакшука', uz: 'Shakshuka', en: 'Shakshuka' },
+        desc: { ru: 'Яйца в пряном томатном соусе, фета, лепёшка',
+                uz: 'Ziravorli pomidor sousida tuxum, feta, non',
+                en: 'Eggs in spiced tomato sauce, feta, flatbread' },
+        ingredients: { ru: 'Яйца, томаты, болгарский перец, лук, чеснок, харисса, фета, кинза, лепёшка',
+                       uz: 'Tuxum, pomidor, bolgar qalampiri, piyoz, sarimsoq, harissa, feta, kashnich, non',
+                       en: 'Eggs, tomatoes, bell pepper, onion, garlic, harissa, feta, coriander, flatbread' },
+        weight: 350, unit: 'g', price: 49000,
+        image: 'https://images.unsplash.com/photo-1590412200988-a436970781fa?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: ['spicy'], allergens: ['eggs', 'milk', 'gluten'],
+        nutrition: { kcal: 390, p: 21, f: 22, c: 26 }
+      },
+      {
+        id: 'granola', category: 'breakfast',
+        name: { ru: 'Гранола-боул', uz: 'Granola-boul', en: 'Granola Bowl' },
+        desc: { ru: 'Кокосовый йогурт, домашняя гранола, клубника',
+                uz: 'Kokos yogurti, uy granolasi, qulupnay',
+                en: 'Coconut yogurt, house granola, strawberries' },
+        ingredients: { ru: 'Кокосовый йогурт, овсяные хлопья, миндаль, кленовый сироп, клубника, семена чиа',
+                       uz: 'Kokos yogurti, suli yormasi, bodom, zarang siropi, qulupnay, chia urug‘i',
+                       en: 'Coconut yogurt, rolled oats, almonds, maple syrup, strawberries, chia seeds' },
+        weight: 280, unit: 'g', price: 39000,
+        image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: ['vegan'], allergens: ['nuts'],
+        nutrition: { kcal: 360, p: 8, f: 16, c: 46 }
+      },
+
+      // ---------- ОСНОВНЫЕ БЛЮДА ----------
+      {
+        id: 'salmon-bowl', category: 'mains',
+        name: { ru: 'Боул с лососем и киноа', uz: 'Losos va kinoa bouli', en: 'Salmon & Quinoa Bowl' },
+        desc: { ru: 'Лосось, киноа, эдамаме, огурец, соус понзу',
+                uz: 'Losos, kinoa, edamame, bodring, ponzu sousi',
+                en: 'Salmon, quinoa, edamame, cucumber, ponzu' },
+        ingredients: { ru: 'Лосось слабой соли, киноа, эдамаме, огурец, авокадо, редис, кунжут, соус понзу',
+                       uz: 'Yengil tuzlangan losos, kinoa, edamame, bodring, avokado, rediska, kunjut, ponzu sousi',
+                       en: 'Cured salmon, quinoa, edamame, cucumber, avocado, radish, sesame, ponzu sauce' },
+        weight: 360, unit: 'g', price: 89000,
+        image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+        badge: 'hit', tags: [], allergens: ['fish', 'soy', 'sesame'],
+        nutrition: { kcal: 540, p: 32, f: 24, c: 46 }
+      },
+      {
+        id: 'farfalle', category: 'mains',
+        name: { ru: 'Фарфалле с томатами', uz: 'Pomidorli farfalle', en: 'Farfalle Pomodoro' },
+        desc: { ru: 'Томаты черри, базилик, пармезан, оливковое масло',
+                uz: 'Cherri pomidor, rayhon, parmezan, zaytun moyi',
+                en: 'Cherry tomatoes, basil, parmesan, olive oil' },
+        ingredients: { ru: 'Паста фарфалле, томаты черри, базилик, чеснок, пармезан, оливковое масло, чёрный перец',
+                       uz: 'Farfalle pastasi, cherri pomidor, rayhon, sarimsoq, parmezan, zaytun moyi, qora murch',
+                       en: 'Farfalle pasta, cherry tomatoes, basil, garlic, parmesan, olive oil, black pepper' },
+        weight: 300, unit: 'g', price: 65000,
+        image: 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: [], allergens: ['gluten', 'milk'],
+        nutrition: { kcal: 610, p: 24, f: 22, c: 78 }
+      },
+      {
+        id: 'ramen', category: 'mains',
+        name: { ru: 'Острый рамен с курицей', uz: 'Achchiq tovuqli ramen', en: 'Spicy Chicken Ramen' },
+        desc: { ru: 'Насыщенный бульон, курица, яйцо, лапша, чили-масло',
+                uz: 'Quyuq sho‘rva, tovuq, tuxum, lapsha, chili moyi',
+                en: 'Rich broth, chicken, egg, noodles, chili oil' },
+        ingredients: { ru: 'Куриный бульон, пшеничная лапша, курица, маринованное яйцо, мисо, чили-масло, зелёный лук, нори, кунжут',
+                       uz: 'Tovuq sho‘rvasi, bug‘doy lapshasi, tovuq, marinadlangan tuxum, miso, chili moyi, ko‘k piyoz, nori, kunjut',
+                       en: 'Chicken broth, wheat noodles, chicken, marinated egg, miso, chili oil, scallion, nori, sesame' },
+        weight: 450, unit: 'g', price: 72000,
+        image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=800&q=80',
+        badge: 'new', tags: ['spicy'], allergens: ['gluten', 'eggs', 'soy', 'sesame'],
+        nutrition: { kcal: 580, p: 34, f: 20, c: 62 }
+      },
+      {
+        id: 'hummus-bowl', category: 'mains',
+        name: { ru: 'Хумус-боул', uz: 'Humus-boul', en: 'Hummus Bowl' },
+        desc: { ru: 'Хумус, печёные овощи, хрустящий нут, тахини',
+                uz: 'Humus, pishirilgan sabzavotlar, qarsildoq no‘xat, taxini',
+                en: 'Hummus, roasted vegetables, crispy chickpeas, tahini' },
+        ingredients: { ru: 'Хумус, тыква, баклажан, цветная капуста, хрустящий нут, тахини, гранат, петрушка, лепёшка',
+                       uz: 'Humus, qovoq, baqlajon, gulkaram, qarsildoq no‘xat, taxini, anor, petrushka, non',
+                       en: 'Hummus, pumpkin, eggplant, cauliflower, crispy chickpeas, tahini, pomegranate, parsley, flatbread' },
+        weight: 340, unit: 'g', price: 55000,
+        image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: ['vegan'], allergens: ['sesame', 'gluten'],
+        nutrition: { kcal: 470, p: 15, f: 21, c: 54 }
+      },
+      {
+        id: 'burger', category: 'mains',
+        name: { ru: 'Бургер Terra', uz: 'Terra burgeri', en: 'Terra Burger' },
+        desc: { ru: 'Мраморная говядина, чеддер, карамелизированный лук, бриошь',
+                uz: 'Marmar mol go‘shti, chedder, karamellangan piyoz, briosh',
+                en: 'Marbled beef, cheddar, caramelised onion, brioche' },
+        ingredients: { ru: 'Булочка бриошь, котлета из говядины 180 г, чеддер, карамелизированный лук, маринованные огурцы, фирменный соус, картофель фри',
+                       uz: 'Briosh bulochkasi, 180 g mol go‘shti kotleti, chedder, karamellangan piyoz, tuzlangan bodring, maxsus sous, kartoshka fri',
+                       en: 'Brioche bun, 180 g beef patty, cheddar, caramelised onion, pickles, house sauce, fries' },
+        weight: 380, unit: 'g', price: 85000,
+        image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: [], allergens: ['gluten', 'milk', 'eggs'],
+        nutrition: { kcal: 820, p: 42, f: 46, c: 58 }
+      },
+
+      // ---------- ВЫПЕЧКА ----------
+      {
+        id: 'croissant', category: 'bakery',
+        name: { ru: 'Круассан', uz: 'Kruassan', en: 'Butter Croissant' },
+        desc: { ru: 'Французское сливочное масло, 27 слоёв, хруст',
+                uz: 'Fransuz sariyog‘i, 27 qatlam, qarsildoq',
+                en: 'French butter, 27 layers, shatteringly crisp' },
+        ingredients: { ru: 'Мука, сливочное масло 82%, молоко, яйцо, сахар, дрожжи, соль',
+                       uz: 'Un, 82% sariyog‘, sut, tuxum, shakar, xamirturush, tuz',
+                       en: 'Flour, 82% butter, milk, egg, sugar, yeast, salt' },
+        weight: 80, unit: 'g', price: 22000,
+        image: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=800&q=80',
+        badge: 'hit', tags: [], allergens: ['gluten', 'milk', 'eggs'],
+        nutrition: { kcal: 330, p: 6, f: 19, c: 34 }
+      },
+      {
+        id: 'cardamom-bun', category: 'bakery',
+        name: { ru: 'Булочка с кардамоном', uz: 'Kardamonli bulochka', en: 'Cardamom Bun' },
+        desc: { ru: 'Корица, кардамон, сливочный крем-чиз',
+                uz: 'Dolchin, kardamon, qaymoqli krem-chiz',
+                en: 'Cinnamon, cardamom, cream cheese glaze' },
+        ingredients: { ru: 'Сдобное тесто, корица, кардамон, коричневый сахар, сливочный сыр, ваниль',
+                       uz: 'Shirin xamir, dolchin, kardamon, jigarrang shakar, qaymoqli pishloq, vanil',
+                       en: 'Enriched dough, cinnamon, cardamom, brown sugar, cream cheese, vanilla' },
+        weight: 120, unit: 'g', price: 28000,
+        image: 'https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=800&q=80',
+        badge: 'new', tags: [], allergens: ['gluten', 'milk', 'eggs'],
+        nutrition: { kcal: 410, p: 7, f: 16, c: 58 }
+      },
+      {
+        id: 'rye-bread', category: 'bakery',
+        name: { ru: 'Ржаной хлеб на закваске', uz: 'Xamirturushli javdar noni', en: 'Rye Sourdough' },
+        desc: { ru: 'Печём каждое утро. С семечками и тмином',
+                uz: 'Har tong yopamiz. Pista va zira bilan',
+                en: 'Baked every morning, with seeds and caraway' },
+        ingredients: { ru: 'Ржаная и пшеничная мука, закваска, вода, семечки подсолнечника, тмин, соль',
+                       uz: 'Javdar va bug‘doy uni, xamirturush, suv, kungaboqar pistasi, zira, tuz',
+                       en: 'Rye and wheat flour, sourdough starter, water, sunflower seeds, caraway, salt' },
+        weight: 450, unit: 'g', price: 25000,
+        image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: ['vegan'], allergens: ['gluten'],
+        nutrition: { kcal: 230, p: 7, f: 3, c: 44 }
+      },
+      {
+        id: 'basque-cheesecake', category: 'bakery',
+        name: { ru: 'Баскский чизкейк', uz: 'Bask chizkeyki', en: 'Basque Cheesecake' },
+        desc: { ru: 'Карамельная корочка, кремовая серединка',
+                uz: 'Karamel qobiq, kremli o‘rtasi',
+                en: 'Caramelised top, custardy centre' },
+        ingredients: { ru: 'Сливочный сыр, сливки, яйца, сахар, немного муки, ваниль',
+                       uz: 'Qaymoqli pishloq, qaymoq, tuxum, shakar, ozgina un, vanil',
+                       en: 'Cream cheese, cream, eggs, sugar, a little flour, vanilla' },
+        weight: 140, unit: 'g', price: 38000,
+        image: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: [], allergens: ['milk', 'eggs', 'gluten'],
+        nutrition: { kcal: 450, p: 8, f: 34, c: 28 }
+      },
+
+      // ---------- КОФЕ ----------
+      {
+        id: 'espresso', category: 'coffee',
+        name: { ru: 'Эспрессо', uz: 'Espresso', en: 'Espresso' },
+        desc: { ru: 'Двойной шот, зерно недели',
+                uz: 'Ikki shot, haftaning donasi',
+                en: 'Double shot, bean of the week' },
+        ingredients: { ru: 'Эспрессо-смесь: Эфиопия и Колумбия, 18 г',
+                       uz: 'Espresso aralashmasi: Efiopiya va Kolumbiya, 18 g',
+                       en: 'Espresso blend: Ethiopia & Colombia, 18 g' },
+        weight: 40, unit: 'ml', price: 18000,
+        image: 'https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: ['vegan'], allergens: [],
+        nutrition: { kcal: 4, p: 0, f: 0, c: 1 }
+      },
+      {
+        id: 'flat-white', category: 'coffee',
+        name: { ru: 'Флэт уайт', uz: 'Flet uayt', en: 'Flat White' },
+        desc: { ru: 'Двойной эспрессо и бархатное молоко',
+                uz: 'Ikki shot espresso va baxmal sut',
+                en: 'Double espresso, velvety milk' },
+        ingredients: { ru: 'Двойной эспрессо, молоко 3,2%',
+                       uz: 'Ikki shot espresso, 3,2% sut',
+                       en: 'Double espresso, 3.2% milk' },
+        weight: 180, unit: 'ml', price: 32000,
+        image: 'https://images.unsplash.com/photo-1541167760496-1628856ab772?auto=format&fit=crop&w=800&q=80',
+        badge: 'hit', tags: [], allergens: ['milk'],
+        nutrition: { kcal: 110, p: 6, f: 6, c: 8 }
+      },
+      {
+        id: 'oat-cappuccino', category: 'coffee',
+        name: { ru: 'Капучино на овсяном', uz: 'Suli sutidagi kapuchino', en: 'Oat Cappuccino' },
+        desc: { ru: 'Мягкий кофе на овсяном молоке',
+                uz: 'Suli sutida yumshoq qahva',
+                en: 'Smooth coffee with oat milk' },
+        ingredients: { ru: 'Эспрессо, овсяное молоко',
+                       uz: 'Espresso, suli suti',
+                       en: 'Espresso, oat milk' },
+        weight: 250, unit: 'ml', price: 34000,
+        image: 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: ['vegan'], allergens: [],
+        nutrition: { kcal: 130, p: 3, f: 5, c: 18 }
+      },
+      {
+        id: 'latte', category: 'coffee',
+        name: { ru: 'Латте', uz: 'Latte', en: 'Latte' },
+        desc: { ru: 'Эспрессо и много нежного молока',
+                uz: 'Espresso va ko‘p yumshoq sut',
+                en: 'Espresso with plenty of silky milk' },
+        ingredients: { ru: 'Эспрессо, молоко 3,2%',
+                       uz: 'Espresso, 3,2% sut',
+                       en: 'Espresso, 3.2% milk' },
+        weight: 300, unit: 'ml', price: 30000,
+        image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: [], allergens: ['milk'],
+        nutrition: { kcal: 160, p: 9, f: 8, c: 13 }
+      },
+
+      // ---------- АВТОРСКИЕ НАПИТКИ ----------
+      {
+        id: 'halva-raf', category: 'signature',
+        name: { ru: 'Айс-раф «Халва»', uz: '«Holva» ays-raf', en: 'Iced Halva Raf' },
+        desc: { ru: 'Холодный сливочный раф с кунжутной халвой',
+                uz: 'Kunjut holvali sovuq qaymoqli raf',
+                en: 'Iced creamy raf with sesame halva' },
+        ingredients: { ru: 'Эспрессо, сливки 10%, кунжутная халва, ванильный сахар, лёд, щепотка соли',
+                       uz: 'Espresso, 10% qaymoq, kunjut holvasi, vanil shakari, dengiz tuzi',
+                       en: 'Espresso, 10% cream, sesame halva, vanilla sugar, sea salt' },
+        weight: 300, unit: 'ml', price: 42000,
+        image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80',
+        badge: 'hit', tags: [], allergens: ['milk', 'sesame'],
+        nutrition: { kcal: 310, p: 6, f: 18, c: 30 }
+      },
+      {
+        id: 'matcha-tonic', category: 'signature',
+        name: { ru: 'Матча-тоник с юдзу', uz: 'Yuzu matcha-tonik', en: 'Yuzu Matcha Tonic' },
+        desc: { ru: 'Церемониальная матча, тоник, цитрус юдзу',
+                uz: 'Matcha, tonik, yuzu sitrusi',
+                en: 'Ceremonial matcha, tonic, yuzu citrus' },
+        ingredients: { ru: 'Матча, тоник, сок юдзу, лёд, розмарин',
+                       uz: 'Matcha, tonik, yuzu sharbati, muz, rozmarin',
+                       en: 'Matcha, tonic water, yuzu juice, ice, rosemary' },
+        weight: 350, unit: 'ml', price: 39000,
+        image: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=800&q=80',
+        badge: 'new', tags: ['vegan'], allergens: [],
+        nutrition: { kcal: 90, p: 1, f: 0, c: 21 }
+      },
+      {
+        id: 'spiced-cocoa', category: 'signature',
+        name: { ru: 'Острое какао', uz: 'Achchiq kakao', en: 'Spiced Cocoa' },
+        desc: { ru: 'Тёмный шоколад, корица и щепотка чили',
+                uz: 'Qora shokolad, dolchin va bir chimdim chili',
+                en: 'Dark chocolate, cinnamon and a hint of chili' },
+        ingredients: { ru: 'Какао 70%, молоко, тёмный шоколад, корица, перец чили, тростниковый сахар',
+                       uz: 'Kakao 70%, sut, qora shokolad, dolchin, chili qalampiri, qamish shakari',
+                       en: 'Cocoa 70%, milk, dark chocolate, cinnamon, chili, cane sugar' },
+        weight: 300, unit: 'ml', price: 36000,
+        image: 'https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: ['spicy'], allergens: ['milk'],
+        nutrition: { kcal: 280, p: 9, f: 12, c: 34 }
+      },
+      {
+        id: 'caramel-iced-latte', category: 'signature',
+        name: { ru: 'Айс-латте «Солёная карамель»', uz: 'Sho‘r karamelli ays-latte', en: 'Salted Caramel Iced Latte' },
+        desc: { ru: 'Холодный латте с домашней солёной карамелью',
+                uz: 'Uy sho‘r karameli bilan sovuq latte',
+                en: 'Iced latte with house salted caramel' },
+        ingredients: { ru: 'Эспрессо, молоко, лёд, карамель на сливках, морская соль',
+                       uz: 'Espresso, sut, muz, qaymoqli karamel, dengiz tuzi',
+                       en: 'Espresso, milk, ice, cream caramel, sea salt' },
+        weight: 400, unit: 'ml', price: 40000,
+        image: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=800&q=80',
+        badge: null, tags: [], allergens: ['milk'],
+        nutrition: { kcal: 240, p: 7, f: 9, c: 32 }
+      }
+    ]
+  };
+
+  /* =====================================================================
+     🌐 ПЕРЕВОД ИНТЕРФЕЙСА (кнопки, подписи)
+     ===================================================================== */
+  const UI = {
+    ru: {
+      search: 'Поиск блюда или ингредиента',
+      filters: { vegan: 'Веган', spicy: 'Острое', hit: 'Хит' },
+      badges: { hit: 'Хит', new: 'Новинка' },
+      units: { g: 'г', ml: 'мл' },
+      currency: 'сум',
+      composition: 'Состав', allergens: 'Аллергены', nutrition: 'КБЖУ на порцию',
+      kcal: 'ккал', p: 'белки', f: 'жиры', c: 'углеводы', grams: 'г',
+      noAllergens: 'Не содержит основных аллергенов',
+      allergenNames: { gluten: 'Глютен', milk: 'Молоко', eggs: 'Яйца', nuts: 'Орехи', fish: 'Рыба', soy: 'Соя', sesame: 'Кунжут' },
+      empty: 'Ничего не нашлось', emptyHint: 'Попробуйте другое слово или сбросьте фильтры', reset: 'Сбросить',
+      close: 'Закрыть',
+      footer: 'Цены указаны в сумах. Внешний вид блюд может немного отличаться от фото. Приятного аппетита!'
+    },
+    uz: {
+      search: 'Taom yoki tarkib bo‘yicha qidirish',
+      filters: { vegan: 'Vegan', spicy: 'Achchiq', hit: 'Xit' },
+      badges: { hit: 'Xit', new: 'Yangi' },
+      units: { g: 'g', ml: 'ml' },
+      currency: 'so‘m',
+      composition: 'Tarkibi', allergens: 'Allergenlar', nutrition: 'Bir porsiya ozuqaviy qiymati',
+      kcal: 'kkal', p: 'oqsil', f: 'yog‘', c: 'uglevod', grams: 'g',
+      noAllergens: 'Asosiy allergenlar yo‘q',
+      allergenNames: { gluten: 'Glyuten', milk: 'Sut', eggs: 'Tuxum', nuts: 'Yong‘oq', fish: 'Baliq', soy: 'Soya', sesame: 'Kunjut' },
+      empty: 'Hech narsa topilmadi', emptyHint: 'Boshqa so‘z bilan qidiring yoki filtrlarni tozalang', reset: 'Tozalash',
+      close: 'Yopish',
+      footer: 'Narxlar so‘mda. Taomlarning ko‘rinishi rasmdan biroz farq qilishi mumkin. Yoqimli ishtaha!'
+    },
+    en: {
+      search: 'Search dishes or ingredients',
+      filters: { vegan: 'Vegan', spicy: 'Spicy', hit: 'Bestseller' },
+      badges: { hit: 'Bestseller', new: 'New' },
+      units: { g: 'g', ml: 'ml' },
+      currency: 'UZS',
+      composition: 'Ingredients', allergens: 'Allergens', nutrition: 'Nutrition per serving',
+      kcal: 'kcal', p: 'protein', f: 'fat', c: 'carbs', grams: 'g',
+      noAllergens: 'Free from major allergens',
+      allergenNames: { gluten: 'Gluten', milk: 'Milk', eggs: 'Eggs', nuts: 'Nuts', fish: 'Fish', soy: 'Soy', sesame: 'Sesame' },
+      empty: 'Nothing found', emptyHint: 'Try another word or clear the filters', reset: 'Clear',
+      close: 'Close',
+      footer: 'Prices are in Uzbek sum. Dishes may look slightly different from the photos. Enjoy!'
+    }
+  };
+
+  /* =====================================================================
+     ⚙️ ЛОГИКА (дальше менять не нужно)
+     ===================================================================== */
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+  const LANGS = ['ru', 'uz', 'en'];
+  const FILTERS = ['vegan', 'spicy', 'hit'];
+  const TAG_ICON = { vegan: 'leaf', spicy: 'flame', hit: 'star' };
+  const TAG_COLOR = { vegan: 'text-[#5F7A2E]', spicy: 'text-[#B4532A]' };
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const saved = localStorage.getItem('tb-lang');
+  const state = {
+    lang: LANGS.includes(saved) ? saved : 'ru',
+    query: '',
+    filters: new Set(),
+    active: null,
+    openId: null
+  };
+
+  const t = (key) => UI[state.lang][key];
+  const L = (obj) => (obj ? obj[state.lang] || obj.ru : '');
+  const fmtPrice = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + t('currency');
+  const icons = () => window.lucide && lucide.createIcons();
+
+  /* ---------- Тексты шапки и интерфейса ---------- */
+  function renderStatic() {
+    const info = MENU_DATA.info;
+    document.documentElement.lang = state.lang;
+    const nameHTML = info.name.replace('&', '<span class="italic text-clay">&amp;</span>');
+    $('#cafe-name').innerHTML = nameHTML;
+    $('#footer-name').innerHTML = nameHTML;
+    $('#kicker').textContent = L(info.kicker);
+    $('#slogan').textContent = L(info.slogan);
+    $('#address').textContent = L(info.address);
+    $('#hours').textContent = L(info.hours);
+    $('#map-link').href = info.mapUrl;
+    $('#insta-link').href = info.instagram;
+    $('#search').placeholder = t('search');
+    $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    $$('#lang button').forEach((b) => {
+      const on = b.dataset.lang === state.lang;
+      b.classList.toggle('bg-ink', on);
+      b.classList.toggle('text-cream', on);
+      b.classList.toggle('text-muted', !on);
+      b.setAttribute('aria-pressed', on);
+    });
+  }
+
+  /* ---------- Быстрые фильтры ---------- */
+  function renderFilters() {
+    $('#filters').innerHTML = FILTERS.map((f) => {
+      const on = state.filters.has(f);
+      return `<button type="button" data-filter="${f}" aria-pressed="${on}"
+        class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-all duration-300 active:scale-95
+        ${on ? 'border-clay bg-clay text-white' : 'border-line bg-white text-ink/75 hover:border-ink/25'}">
+        <i data-lucide="${TAG_ICON[f]}" class="h-3.5 w-3.5"></i>${t('filters')[f]}</button>`;
+    }).join('');
+  }
+
+  /* ---------- Поиск + фильтры ---------- */
+  function matches(item) {
+    for (const f of state.filters) {
+      if (f === 'hit' ? item.badge !== 'hit' : !item.tags.includes(f)) return false;
+    }
+    const q = state.query.trim().toLowerCase();
+    if (!q) return true;
+    const hay = [item.name, item.desc, item.ingredients].flatMap((o) => Object.values(o)).join(' ').toLowerCase();
+    return q.split(/\s+/).every((w) => hay.includes(w));
+  }
+
+  function badgeHTML(item) {
+    if (!item.badge) return '';
+    const cls = item.badge === 'hit' ? 'bg-clay text-white' : 'border border-ink/80 text-ink';
+    return `<span class="inline-flex items-center rounded-full px-2 py-[3px] text-[9.5px] font-semibold uppercase leading-none tracking-[0.14em] ${cls}">${t('badges')[item.badge]}</span>`;
+  }
+
+  function tagsHTML(item) {
+    return item.tags.map((tag) =>
+      `<span class="inline-flex items-center gap-1 ${TAG_COLOR[tag]}"><i data-lucide="${TAG_ICON[tag]}" class="h-3.5 w-3.5"></i>${t('filters')[tag]}</span>`
+    ).join('');
+  }
+
+  function imageHTML(item, cls) {
+    return `<div class="absolute inset-0 grid place-items-center text-muted/40"><i data-lucide="utensils" class="h-6 w-6"></i></div>
+      <img src="${item.image}" alt="${L(item.name)}" loading="lazy" decoding="async"
+        class="img-fade relative h-full w-full object-cover ${cls}" onload="this.classList.add('loaded')" onerror="this.remove()">`;
+  }
+
+  function itemHTML(item, i) {
+    return `<li class="rise" style="animation-delay:${Math.min(i * 50, 400)}ms">
+      <button type="button" data-id="${item.id}"
+        class="item group -mx-2 flex w-[calc(100%+1rem)] gap-4 rounded-2xl px-2 py-5 text-left outline-none transition-colors duration-300 hover:bg-white/60 focus-visible:ring-2 focus-visible:ring-clay/40">
+        <div class="min-w-0 flex-1">
+          ${item.badge ? `<div class="mb-2">${badgeHTML(item)}</div>` : ''}
+          <h3 class="font-serif text-[23px] font-semibold leading-[1.08] tracking-[-0.01em]">${L(item.name)}</h3>
+          <p class="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-muted">${L(item.desc)}</p>
+          <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
+            <span class="text-[14px] font-semibold tabular-nums">${fmtPrice(item.price)}</span>
+            <span class="text-muted">${item.weight} ${t('units')[item.unit]}</span>
+            ${tagsHTML(item)}
+          </div>
+        </div>
+        <div class="relative h-[108px] w-[108px] shrink-0 overflow-hidden rounded-[20px] bg-line/70 sm:h-[124px] sm:w-[124px]">
+          ${imageHTML(item, 'group-hover:scale-[1.06]')}
+        </div>
+      </button>
+    </li>`;
+  }
+
+  /* ---------- Меню целиком ---------- */
+  function renderMenu() {
+    const groups = MENU_DATA.categories
+      .map((cat) => ({ cat, items: MENU_DATA.items.filter((it) => it.category === cat.id && matches(it)) }))
+      .filter((g) => g.items.length);
+
+    $('#chips').innerHTML = groups.map((g) =>
+      `<button type="button" data-cat="${g.cat.id}"
+        class="chip h-9 shrink-0 rounded-full px-4 text-[13px] font-medium text-muted transition-colors duration-300 hover:text-ink">${L(g.cat.name)}</button>`
+    ).join('');
+
+    let n = 0;
+    $('#menu').innerHTML = groups.map((g) => `
+      <section id="cat-${g.cat.id}" data-cat="${g.cat.id}" class="pt-10">
+        <div class="flex items-end justify-between gap-4 border-b border-ink/80 pb-2.5">
+          <h2 class="font-serif text-[34px] font-medium leading-none tracking-[-0.01em]">${L(g.cat.name)}</h2>
+          <span class="pb-1 text-[10px] font-medium uppercase tracking-[0.22em] text-muted">${g.cat.note ? L(g.cat.note) : String(g.items.length).padStart(2, '0')}</span>
+        </div>
+        <ul class="divide-y divide-line">${g.items.map((it) => itemHTML(it, n++)).join('')}</ul>
+      </section>`).join('');
+
+    $('#empty').classList.toggle('hidden', groups.length > 0);
+    icons();
+    state.active = null;
+    onScroll();
+  }
+
+  /* ---------- Шторка с подробностями ---------- */
+  function sheetHTML(item) {
+    const n = item.nutrition;
+    const cells = [
+      [n.kcal, t('kcal')],
+      [n.p, `${t('p')}, ${t('grams')}`],
+      [n.f, `${t('f')}, ${t('grams')}`],
+      [n.c, `${t('c')}, ${t('grams')}`]
+    ].map(([v, label], i) => `
+      <div class="px-1 py-4 text-center ${i ? 'border-l border-line' : ''}">
+        <div class="font-serif text-[28px] font-semibold leading-none">${v}</div>
+        <div class="mt-1.5 text-[11px] text-muted">${label}</div>
+      </div>`).join('');
+
+    const allergens = item.allergens.length
+      ? item.allergens.map((a) => `<span class="rounded-full border border-line bg-white px-3 py-1.5 text-[12px] text-ink/80">${t('allergenNames')[a]}</span>`).join('')
+      : `<span class="inline-flex items-center gap-1.5 text-[13px] text-[#5F7A2E]"><i data-lucide="check" class="h-4 w-4"></i>${t('noAllergens')}</span>`;
+
+    const label = 'mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-muted';
+
+    return `
+      <div class="relative aspect-[4/3] w-full overflow-hidden bg-line/70">
+        <div class="absolute left-1/2 top-2.5 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-white/80 sm:hidden"></div>
+        ${imageHTML(item, '')}
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/25 to-transparent"></div>
+        <button id="sheet-close" type="button" aria-label="${t('close')}"
+          class="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-cream/90 text-ink shadow-sm backdrop-blur transition active:scale-90">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div class="px-6 pb-[calc(2.25rem+env(safe-area-inset-bottom))] pt-6 sm:px-8">
+        ${item.badge ? `<div class="mb-3">${badgeHTML(item)}</div>` : ''}
+        <h2 class="font-serif text-[34px] font-semibold leading-[1.02] tracking-[-0.015em]">${L(item.name)}</h2>
+        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+          <span class="text-[18px] font-semibold tabular-nums">${fmtPrice(item.price)}</span>
+          <span class="text-muted">· ${item.weight} ${t('units')[item.unit]}</span>
+          ${tagsHTML(item)}
+        </div>
+        <p class="mt-4 text-[15px] leading-relaxed text-ink/80">${L(item.desc)}</p>
+
+        <div class="mt-7 space-y-7">
+          <div><h4 class="${label}">${t('composition')}</h4>
+            <p class="text-[14px] leading-relaxed text-ink/80">${L(item.ingredients)}</p></div>
+          <div><h4 class="${label}">${t('allergens')}</h4>
+            <div class="flex flex-wrap gap-2">${allergens}</div></div>
+          <div><h4 class="${label}">${t('nutrition')}</h4>
+            <div class="grid grid-cols-4 overflow-hidden rounded-2xl border border-line bg-white">${cells}</div></div>
+        </div>
+      </div>`;
+  }
+
+  const root = $('#sheet-root');
+  const sheet = $('#sheet');
+  let lastFocus = null;
+
+  function openSheet(id) {
+    const item = MENU_DATA.items.find((x) => x.id === id);
+    if (!item) return;
+    state.openId = id;
+    lastFocus = document.activeElement;
+    sheet.innerHTML = sheetHTML(item);
+    icons();
+    sheet.scrollTop = 0;
+    root.classList.add('open');
+    root.setAttribute('aria-hidden', 'false');
+    document.documentElement.style.overflow = 'hidden';
+    setTimeout(() => $('#sheet-close')?.focus({ preventScroll: true }), 60);
+  }
+
+  function closeSheet() {
+    if (!state.openId) return;
+    state.openId = null;
+    root.classList.remove('open');
+    root.setAttribute('aria-hidden', 'true');
+    document.documentElement.style.overflow = '';
+    lastFocus?.focus?.({ preventScroll: true });
+  }
+
+  /* Свайп вниз закрывает шторку на телефоне */
+  let dragY = null, dragDy = 0;
+  sheet.addEventListener('touchstart', (e) => {
+    if (window.innerWidth >= 640 || sheet.scrollTop > 0) return;
+    dragY = e.touches[0].clientY; dragDy = 0;
+  }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => {
+    if (dragY === null) return;
+    dragDy = e.touches[0].clientY - dragY;
+    if (dragDy > 0) {
+      e.preventDefault();
+      sheet.style.transition = 'none';
+      sheet.style.transform = `translateY(${dragDy}px)`;
+    }
+  }, { passive: false });
+  sheet.addEventListener('touchend', () => {
+    if (dragY === null) return;
+    sheet.style.transition = '';
+    sheet.style.transform = '';
+    if (dragDy > 110) closeSheet();
+    dragY = null;
+  });
+
+  /* ---------- Подсветка категории при прокрутке ---------- */
+  const stickyH = () => $('#sticky').offsetHeight;
+  let spyLock = false, lockTimer = null;
+
+  function setActive(id) {
+    if (!id || state.active === id) return;
+    state.active = id;
+    const chips = $('#chips');
+    let current = null;
+    $$('#chips .chip').forEach((b) => {
+      const on = b.dataset.cat === id;
+      b.classList.toggle('bg-ink', on);
+      b.classList.toggle('text-cream', on);
+      b.classList.toggle('hover:text-ink', !on);
+      b.classList.toggle('text-muted', !on);
+      b.setAttribute('aria-current', on ? 'true' : 'false');
+      if (on) current = b;
+    });
+    if (current) {
+      chips.scrollTo({ left: current.offsetLeft - (chips.clientWidth - current.offsetWidth) / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+  }
+
+  function onScroll() {
+    const st = $('#sticky');
+    st.classList.toggle('is-stuck', st.getBoundingClientRect().top <= 0.5 && window.scrollY > 40);
+    if (spyLock) return;
+    const secs = $$('#menu section');
+    if (!secs.length) return;
+    const line = stickyH() + 60;
+    let cur = secs[0].dataset.cat;
+    for (const s of secs) if (s.getBoundingClientRect().top - line <= 0) cur = s.dataset.cat;
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = secs[secs.length - 1].dataset.cat;
+    setActive(cur);
+  }
+
+  function scrollToCat(id) {
+    const sec = document.getElementById('cat-' + id);
+    if (!sec) return;
+    const y = sec.getBoundingClientRect().top + window.scrollY - stickyH() + 12;
+    spyLock = true;
+    setActive(id);
+    window.scrollTo({ top: y, behavior: reduceMotion ? 'auto' : 'smooth' });
+    clearTimeout(lockTimer);
+    lockTimer = setTimeout(() => { spyLock = false; }, 900);
+  }
+
+  function scrollToMenuTop() {
+    const top = $('#sticky').getBoundingClientRect().top + window.scrollY;
+    if (window.scrollY > top) window.scrollTo({ top, behavior: 'auto' });
+  }
+
+  /* ---------- События ---------- */
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  $('#chips').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (b) scrollToCat(b.dataset.cat);
+  });
+
+  $('#menu').addEventListener('click', (e) => {
+    const b = e.target.closest('.item');
+    if (b) openSheet(b.dataset.id);
+  });
+
+  $('#filters').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-filter]');
+    if (!b) return;
+    const f = b.dataset.filter;
+    state.filters.has(f) ? state.filters.delete(f) : state.filters.add(f);
+    renderFilters(); renderMenu(); scrollToMenuTop();
+  });
+
+  let searchTimer = null;
+  $('#search').addEventListener('input', (e) => {
+    state.query = e.target.value;
+    $('#clear').classList.toggle('hidden', !state.query);
+    $('#clear').classList.toggle('grid', !!state.query);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { renderMenu(); scrollToMenuTop(); }, 120);
+  });
+
+  $('#clear').addEventListener('click', () => {
+    $('#search').value = '';
+    $('#search').dispatchEvent(new Event('input'));
+    $('#search').focus();
+  });
+
+  $('#reset').addEventListener('click', () => {
+    state.filters.clear();
+    $('#search').value = '';
+    $('#search').dispatchEvent(new Event('input'));
+    renderFilters();
+  });
+
+  $('#lang').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lang]');
+    if (!b || b.dataset.lang === state.lang) return;
+    state.lang = b.dataset.lang;
+    localStorage.setItem('tb-lang', state.lang);
+    renderAll();
+    if (state.openId) { sheet.innerHTML = sheetHTML(MENU_DATA.items.find((x) => x.id === state.openId)); icons(); }
+  });
+
+  root.addEventListener('click', (e) => {
+    if (e.target.classList.contains('backdrop') || e.target.closest('#sheet-close')) closeSheet();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+  function renderAll() {
+    renderStatic();
+    renderFilters();
+    renderMenu();
+  }
+
+  renderAll();
+  </script>
+</body>
+</html>
